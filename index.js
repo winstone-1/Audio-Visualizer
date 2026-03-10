@@ -10,42 +10,61 @@ const input = document.getElementById('audio')
         const audioContext = new (window.AudioContext || window.webkitAudioContext) () ;
 
         audioContext.decodeAudioData(arrayBuffer, (AudioBuffer, (buffer) => {
-         
+         visualize(AudioBuffer, audioContext)
         }))
     })
 
     reader.readAsArrayBuffer
 })
 
-function visualize(AudioBuffer) {
+function visualize(AudioBuffer, audioContext) {
+    
     const canvas = document.getElementById('canvas')
-    canvas.width = 800
+    canvas.width = canvas.clientWidth
     canvas.height = 200
 
+    
     const analyser = audioContext.createAnalyser()
+    analyser.fftSize = 256
 
+    const frequencyBufferLength = analyser.frequencyBinCount
+    const frequencyData = new Uint8Array(analyser.frequencyBufferLength)
 
-    const canvasContext = canvas.getContext('2d');
+    const source = audioContext.createBufferSource()
+    source.buffer = AudioBuffer
+    source.connect(analyser)
+    analyser.connect(audioContext.destination)
+    source.start()
 
-const channelData = AudioBuffer.getChannelData(0);
-
-const numberofChunks = 100;
-const chunkSize = Math.ceil(channelData.length / numberofChunks);
-
-canvasContext.fillStyle = "#5271FF";
+    canvasContext.fillStyle = "#5271FF";
 
 const center = canvas.height / 2
-const barWidth = canvas.widht / numberofChunks
+const barWidth = canvas.width / frequencyBufferLength
+const canvasContext = canvas.getContext('2d');
+canvasContext.fillRect(0, 0, canvas.width, canvas.height)
 
-for (let i = 0; i < numberofChunks; i++) {
-    const chunk = channelData.slice(i*chunkSize, (i + 1) * chunkSize);
 
-    const min = Math.min(...chunk) *20
-    const max = Math.max(...chunk) *20
+   // Visualization loop
+    function draw() {
+         requestAnimationFrame (draw) 
+      canvasContext.fillRect(0, 0, canvas.width, canvas.height)
 
-    canvasContext.fillRect(i * barWidth,
-         center - max,
-          barWidth,
-           max + Math.abs(min))
+
+        analyser.getByteFrequencyData(frequencyData)
+
+        for (let i = 0; i < frequencyBufferLength ; i++) { 
+
+    canvasContext.fillRect(
+        i * barWidth,
+         canvas.height - frequencyData[i],
+          barWidth -1,
+           frequencyData[i])
 }
+    }
+
+draw()
+
+    
+
+
 }
